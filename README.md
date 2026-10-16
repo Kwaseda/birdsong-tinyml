@@ -1,7 +1,8 @@
 # birdsong-tinyml
 
 A 3-class bird song classifier running entirely on an **Arduino Nano 33 BLE Sense** — 
-no phone, no Raspberry Pi, no network. 63.5 KB of flash, 33.6 KB of RAM, 30 ms per inference.
+no phone, no Raspberry Pi, no network. An int8 model of about 63.5 KB, a 33,606-byte tensor
+arena and roughly 30 ms per inference (Edge Impulse's figures; see below).
 
 ---
 
@@ -36,18 +37,23 @@ RGB-LED feedback:
 Inference runs continuously on 3-second windows, sliced 8× so the classification updates every
 375 ms rather than once every three seconds.
 
-## Deployed model — measured on device
+## Deployed model
+
+Read from the generated firmware and Edge Impulse's build estimates. None of these figures was
+measured on the board itself; that is part of v2.
 
 | Property | Value |
 |---|---|
 | Target | Arduino Nano 33 BLE Sense (nRF52840, Cortex-M4F) |
 | Input | 16 kHz mono, 3 s window (48,000 samples) |
 | Features | Mel-filterbank energies → 298 × 40 spectrogram (11,920 values) |
-| Model | 2D CNN, ~15k parameters |
+| Model | 1D CNN over time (40 mel bands as channels): conv 8 → conv 16 → dense 20 → 3 |
+| Parameters | **25,451**, counted from the int8 weight arrays in the shipped model |
 | Precision | **INT8** (input, weights and output) |
-| Flash | **63.5 KB** |
-| RAM (tensor arena) | **33.6 KB** (`EI_CLASSIFIER_TFLITE_LARGEST_ARENA_SIZE = 33606`) |
-| Latency | **~30 ms** per inference |
+| Runtime | Edge Impulse **EON compiler**: the model is compiled to C++, so no TFLite Micro interpreter runs on the board (`EI_CLASSIFIER_COMPILED = 1`) |
+| Flash | **63.5 KB** (Edge Impulse estimate for the model, not the whole sketch) |
+| RAM (tensor arena) | **33,606 bytes** allocated (`EI_CLASSIFIER_TFLITE_LARGEST_ARENA_SIZE`) |
+| Latency | ~30 ms per inference (Edge Impulse estimate) |
 | Confidence threshold | 0.6 — below this, the prediction is reported as uncertain |
 | Test accuracy | **85%** (train 93.5%, AUC 0.98, weighted F1 0.94) — *see Known limitations* |
 
@@ -57,12 +63,16 @@ species, which is the right way round for a monitoring application.
 
 The RAM figure has two values depending on where you read it: the final report states 30.4 KB
 (Edge Impulse's estimate), while the generated `model_metadata.h` gives a tensor arena of
-33,606 bytes. Neither was measured on the device with `arena_used_bytes()`.
+33,606 bytes. Neither was measured on the device with `arena_used_bytes()`, and the flash and
+latency figures come from the same Edge Impulse estimate.
 
-**The optimisation story:** the first architecture that trained well did not fit. It overflowed
-flash at ~721 KB. Getting to a deployable model took two things — cutting the network from
-~250k to ~15k parameters, and INT8 post-training quantization — for roughly an 11× reduction.
-The accuracy cost of that reduction is not separately measured in this version; see below.
+**The optimisation story:** the first architecture that trained well did not fit. Edge Impulse's
+default network (three convolutional layers and two dense layers) overflowed the board's 1 MB of
+flash by about 721 KB. Getting to a deployable model took two things: cutting the network down to
+two small convolutional layers and one 20-unit dense layer, and INT8 post-training quantization.
+The 721 KB is how far the first build overshot, and the 63.5 KB is Edge Impulse's estimate for the
+final model alone, so the two are not a before-and-after pair and I don't quote a reduction factor.
+The accuracy cost of the reduction is not separately measured in this version; see below.
 
 ## Honest scope of my contribution
 
@@ -70,7 +80,7 @@ This version was built with **Edge Impulse**. I chose the classes, built and cur
 selected the DSP block and its parameters, designed and cut down the network architecture,
 diagnosed the flash overflow, and deployed and tested the result on hardware.
 
-**Edge Impulse performed the quantization and generated the TFLite Micro runtime.** I did not
+**Edge Impulse performed the quantization and compiled the model to C++ with its EON compiler.** I did not
 write the quantization code, and this repository does not contain a size-versus-accuracy
 sweep, a PTQ-versus-QAT comparison, or a pruning study. Those are the subject of v2 (below).
 
