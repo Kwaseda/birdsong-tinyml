@@ -34,7 +34,7 @@ information, and the DCT mainly discards it.
 | Output type | INT8 | `EI_CLASSIFIER_TFLITE_OUTPUT_DATATYPE` |
 | Quantization | enabled | `EI_CLASSIFIER_QUANTIZATION_ENABLED` |
 | Runtime | Edge Impulse EON compiler (model compiled to C++, no interpreter) | `EI_CLASSIFIER_COMPILED = 1` |
-| Tensor arena | 33,606 bytes | `EI_CLASSIFIER_TFLITE_LARGEST_ARENA_SIZE` |
+| Tensor arena | 25,088 bytes, not measured on the board | `kTensorArenaSize` in `tflite_learn_812489_37_compiled.cpp` |
 
 ## Fitting it on the board
 

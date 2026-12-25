@@ -1,7 +1,7 @@
 # birdsong-tinyml
 
 A 3-class bird song classifier running entirely on an **Arduino Nano 33 BLE Sense** — 
-no phone, no Raspberry Pi, no network. An int8 model of about 63.5 KB, a 33,606-byte tensor
+no phone, no Raspberry Pi, no network. An int8 model of about 63.5 KB, a 25,088-byte tensor
 arena and roughly 30 ms per inference (Edge Impulse's figures; see below).
 
 ---
@@ -52,7 +52,7 @@ measured on the board itself; that is part of v2.
 | Precision | **INT8** (input, weights and output) |
 | Runtime | Edge Impulse **EON compiler**: the model is compiled to C++, so no TFLite Micro interpreter runs on the board (`EI_CLASSIFIER_COMPILED = 1`) |
 | Flash | **63.5 KB** (Edge Impulse estimate for the model, not the whole sketch) |
-| RAM (tensor arena) | **33,606 bytes** allocated (`EI_CLASSIFIER_TFLITE_LARGEST_ARENA_SIZE`) |
+| RAM (tensor arena) | **25,088 bytes** set in the compiled model (`kTensorArenaSize`), not measured |
 | Latency | ~30 ms per inference (Edge Impulse estimate) |
 | Confidence threshold | 0.6 — below this, the prediction is reported as uncertain |
 | Test accuracy | **85%** (train 93.5%, AUC 0.98, weighted F1 0.94) — *see Known limitations* |
@@ -61,10 +61,10 @@ Per-class test accuracy: noise 87.0%, American Robin 83.3%, Song Sparrow 76.7%. 
 confusion stays below 7% — errors mostly land in the uncertain bucket rather than on the wrong
 species, which is the right way round for a monitoring application.
 
-The RAM figure has two values depending on where you read it: the final report states 30.4 KB
-(Edge Impulse's estimate), while the generated `model_metadata.h` gives a tensor arena of
-33,606 bytes. Neither was measured on the device with `arena_used_bytes()`, and the flash and
-latency figures come from the same Edge Impulse estimate.
+The RAM figure depends on where you read it. The final report states 30.4 KB, Edge Impulse's
+estimate. The compiled model sets a 25,088-byte tensor arena. `model_metadata.h` also lists 33,606
+bytes, which I quoted here before, but this build doesn't use that value. None of them was measured
+on the board, and the flash and latency figures are Edge Impulse estimates too.
 
 **The optimisation story:** the first architecture that trained well did not fit. Edge Impulse's
 default network (three convolutional layers and two dense layers) overflowed the board's 1 MB of
